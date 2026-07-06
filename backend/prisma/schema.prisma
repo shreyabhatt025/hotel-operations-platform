@@ -1,0 +1,175 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum StaffRole {
+  STAFF
+  HOTEL_ADMIN
+  SUPER_ADMIN
+}
+
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+}
+
+enum ChatRole {
+  GUEST
+  ASSISTANT
+}
+
+model Hotel {
+  id        String    @id @default(uuid())
+  name      String
+  address   String
+  timezone  String    @default("UTC")
+  settings  Json      @default("{}")
+  images    Json      @default("[]")
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  users           User[]
+  rooms           Room[]
+  knowledgeItems  KnowledgeItem[]
+  tickets         Ticket[]
+  chatMessages    ChatMessage[]
+  guestSessions   GuestSession[]
+
+  @@index([deletedAt])
+}
+
+model User {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  passwordHash String
+  name         String
+  role         StaffRole
+  hotelId      String?
+  isActive     Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  deletedAt    DateTime?
+
+  hotel             Hotel?          @relation(fields: [hotelId], references: [id], onDelete: Restrict)
+  authoredKnowledge KnowledgeItem[] @relation("KnowledgeAuthor")
+  assignedTickets   Ticket[]        @relation("TicketAssignee")
+
+  @@index([hotelId])
+}
+
+model Room {
+  id         String    @id @default(uuid())
+  hotelId    String
+  roomNumber String
+  qrToken    String    @unique
+  images     Json      @default("[]")
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  deletedAt  DateTime?
+
+  hotel         Hotel          @relation(fields: [hotelId], references: [id], onDelete: Restrict)
+  tickets       Ticket[]
+  chatMessages  ChatMessage[]
+  guestSessions GuestSession[]
+
+  @@unique([hotelId, roomNumber])
+  @@index([hotelId])
+}
+
+model GuestSession {
+  id        String    @id @default(uuid())
+  hotelId   String
+  roomId    String
+  issuedAt  DateTime  @default(now())
+  expiresAt DateTime
+  isActive  Boolean   @default(true)
+  revokedAt DateTime?
+
+  hotel        Hotel         @relation(fields: [hotelId], references: [id], onDelete: Restrict)
+  room         Room          @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  tickets      Ticket[]
+  chatMessages ChatMessage[]
+
+  @@index([hotelId, roomId, isActive])
+}
+
+model KnowledgeItem {
+  id            String    @id @default(uuid())
+  hotelId       String
+  category      String
+  title         String
+  content       String    @db.Text
+  imageUrl      String?
+  imagePublicId String?
+  createdById   String
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  deletedAt     DateTime?
+
+  hotel  Hotel            @relation(fields: [hotelId], references: [id], onDelete: Restrict)
+  author User             @relation("KnowledgeAuthor", fields: [createdById], references: [id], onDelete: Restrict)
+  chunks KnowledgeChunk[]
+
+  @@index([hotelId, category])
+}
+
+model KnowledgeChunk {
+  id              String   @id @default(uuid())
+  knowledgeItemId String
+  hotelId         String
+  chunkText       String   @db.Text
+  chunkIndex      Int
+  createdAt       DateTime @default(now())
+  // embedding column (pgvector) added when the RAG module is implemented
+
+  knowledgeItem KnowledgeItem @relation(fields: [knowledgeItemId], references: [id], onDelete: Cascade)
+
+  @@unique([knowledgeItemId, chunkIndex])
+  @@index([hotelId])
+}
+
+model Ticket {
+  id             String       @id @default(uuid())
+  hotelId        String
+  roomId         String
+  guestSessionId String
+  title          String
+  description    String       @db.Text
+  status         TicketStatus @default(OPEN)
+  assignedToId   String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  resolvedAt     DateTime?
+
+  hotel        Hotel        @relation(fields: [hotelId], references: [id], onDelete: Restrict)
+  room         Room         @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  guestSession GuestSession @relation(fields: [guestSessionId], references: [id], onDelete: Restrict)
+  assignee     User?        @relation("TicketAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+
+  @@index([hotelId, status])
+  @@index([assignedToId, status])
+  @@index([roomId])
+}
+
+model ChatMessage {
+  id                String   @id @default(uuid())
+  hotelId           String
+  roomId            String
+  guestSessionId    String
+  role              ChatRole
+  content           String   @db.Text
+  retrievedChunkIds Json?
+  createdAt         DateTime @default(now())
+
+  hotel        Hotel        @relation(fields: [hotelId], references: [id], onDelete: Restrict)
+  room         Room         @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  guestSession GuestSession @relation(fields: [guestSessionId], references: [id], onDelete: Restrict)
+
+  @@index([hotelId, roomId, guestSessionId, createdAt])
+}
