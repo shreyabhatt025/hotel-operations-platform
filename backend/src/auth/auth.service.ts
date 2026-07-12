@@ -14,6 +14,16 @@ export class AuthService {
   async login(dto: LoginDto) {
     const user = await this.prisma.user.findUnique({
       where: { email: dto.email },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        role: true,
+        hotelId: true,
+        passwordHash: true,
+        isActive: true,
+        deletedAt: true,
+      },
     });
 
     if (!user || user.deletedAt) {
