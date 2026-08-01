@@ -8,6 +8,7 @@ import { AuthModule } from './auth/auth.module';
 import { HotelModule } from './hotels/hotel.module';
 import { RoomModule } from './rooms/room.module';
 import { GuestModule } from './guest/guest.module';
+import { TicketModule } from './tickets/ticket.module';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { GuestModule } from './guest/guest.module';
     HotelModule,
     RoomModule,
     GuestModule,
+    TicketModule,
   ],
   controllers: [AppController],
   providers: [AppService],
