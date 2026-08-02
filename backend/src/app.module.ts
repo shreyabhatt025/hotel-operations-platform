@@ -9,6 +9,7 @@ import { HotelModule } from './hotels/hotel.module';
 import { RoomModule } from './rooms/room.module';
 import { GuestModule } from './guest/guest.module';
 import { TicketModule } from './tickets/ticket.module';
+import { KnowledgeItemModule } from './knowledge-base/knowledge-item.module';
 
 @Module({
   imports: [
@@ -22,6 +23,7 @@ import { TicketModule } from './tickets/ticket.module';
     RoomModule,
     GuestModule,
     TicketModule,
+    KnowledgeItemModule,
   ],
   controllers: [AppController],
   providers: [AppService],
